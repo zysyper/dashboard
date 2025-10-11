@@ -15,7 +15,7 @@ export default function GeographyChart({ isDash }) {
         projectionTranslation={isMobile ? [0.5, 0.55] : [0.5, 0.5]}
         data={data}
         features={worldCountries.features}
-       margin={{ top: isMobile?-150:0, right: 0, bottom: 0, left: 0 }}
+       margin={{ top: isMobile && !isDash?-150:0,}}
         colors="nivo"
         domain={[0, 1000000]}
         unknownColor="#666666"

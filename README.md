@@ -42,7 +42,7 @@ It provides an elegant, responsive, and interactive interface for managing data 
 
 | Dashboard View | Charts & Analytics |
 |-----------------|-------------------|
-| ![Dashboard Screenshot](public/images/shot.png) |
+| ![Dashboard Screenshot](./public/images/shot.png) |
 
 ---
 
