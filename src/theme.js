@@ -5,28 +5,26 @@ const getDesignTokens = (mode) => ({
     ...(mode === "light"
       ? {
           // 🌞 Light Mode
-          primary: { main: "#1e88e5" }, // أزرق حديث
-         
+          primary: { main: "#1e88e5" },
           background: { 
-            default: "#f9fafb",  // رمادي فاتح (قريب من خلفيات مواقع SaaS)
-            paper: "#ffffff"     // أبيض نقي للكروت
+            default: "#f9fafb",
+            paper: "#ffffff"
           },
           text: {
-            primary: "#111827",  // رمادي غامق للقراءة
-            secondary: "#4b5563" // رمادي متوسط للعناوين الفرعية
+            primary: "#111827",
+            secondary: "#4b5563"
           }
         }
       : {
           // 🌙 Dark Mode
-          primary: { main: "#90caf9" }, // أزرق فاتح على الخلفية الغامقة
+          primary: { main: "#90caf9" },
          
           background: { 
-            default: "#0f172a",  // أزرق-رمادي غامق (قريب من Tailwind slate-900)
-            paper: "#1e293b"     // كروت بلون أفتح شوية
+            default: "#0f172a",
           },
           text: {
-            primary: "#f9fafb",  // أبيض تقريبًا
-            secondary: "#cbd5e1" // رمادي فاتح للنصوص الثانوية
+            primary: "#f9fafb",
+            secondary: "#cbd5e1"
           }
         }),
   },

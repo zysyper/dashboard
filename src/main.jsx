@@ -16,7 +16,6 @@ import PieChart from "./pages/pieChart";
 import Geography from "./pages/geography";
 import NotFound from "./pages/NotFound";
 
-
 import {
   createBrowserRouter,
   RouterProvider,
@@ -24,14 +23,13 @@ import {
   createRoutesFromElements,
 } from "react-router-dom";
 
-
 const router = createBrowserRouter(
   createRoutesFromElements(
     <Route path="/" element={<App />}>
       {/* Main Pages */}
       <Route index element={<Dashboard />} />
-      <Route path="team" element={<Team />} />
-      <Route path="contacts" element={<Contacts />} />
+      <Route path="negara" element={<Team />} />
+      <Route path="pelabuhan" element={<Contacts />} />
       <Route path="balances" element={<Balances />} />
       <Route path="calendar" element={<Calendar />} />
       <Route path="faq" element={<Faq />} />

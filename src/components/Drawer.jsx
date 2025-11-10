@@ -25,27 +25,24 @@ import BarChartOutlinedIcon from "@mui/icons-material/BarChartOutlined";
 import PieChartOutlinedIcon from "@mui/icons-material/PieChartOutlined";
 import PublicOutlinedIcon from "@mui/icons-material/PublicOutlined";
 
-
 import { NavLink } from "react-router-dom";
 
 // Main navigation items
 const mainItems = [
   { text: "Dashboard", icon: <DashboardOutlinedIcon />, path: "/" },
-  { text: "Team", icon: <GroupOutlinedIcon />, path: "/team" },
-  { text: "Contacts", icon: <ContactsOutlinedIcon />, path: "/contacts" },
-  { text: "Balances", icon: <AccountBalanceOutlinedIcon />, path: "/balances" },
-  
-];
-
-// Secondary navigation items
-const secondaryItems = [
-  { text: "Calendar", icon: <CalendarMonthOutlinedIcon />, path: "/calendar" },
-  { text: "FAQ", icon: <HelpOutlineOutlinedIcon />, path: "/faq" },
-  { text: "Profile", icon: <PersonOutlinedIcon />, path: "/profile" },
+  { text: "Negara", icon: <GroupOutlinedIcon />, path: "/negara" },
+  { text: "Pelabuhan", icon: <ContactsOutlinedIcon />, path: "/pelabuhan" },
 ];
 
 // Chart-related navigation items
 const chartItems = [
+  { text: "Line Chart", icon: <ShowChartOutlinedIcon />, path: "/line" },
+  { text: "Bar Chart", icon: <BarChartOutlinedIcon />, path: "/bar" },
+  { text: "Pie Chart", icon: <PieChartOutlinedIcon />, path: "/pie" },
+  { text: "Geography Chart", icon: <PublicOutlinedIcon />, path: "/geography" },
+];
+
+const ListItems = [
   { text: "Line Chart", icon: <ShowChartOutlinedIcon />, path: "/line" },
   { text: "Bar Chart", icon: <BarChartOutlinedIcon />, path: "/bar" },
   { text: "Pie Chart", icon: <PieChartOutlinedIcon />, path: "/pie" },
@@ -78,10 +75,9 @@ const DrawerComp = ({
             })}
           >
             <ListItemIcon
-              sx={{
-                color: ({ isActive }) =>
-                  isActive ? "primary.main" : "inherit",
-              }}
+              sx={(theme) => ({
+                color: theme.palette.mode === "light" ? "#1e88e5" : "inherit",
+              })}
             >
               {icon}
             </ListItemIcon>
@@ -95,36 +91,12 @@ const DrawerComp = ({
   // Drawer content with profile section and navigation lists
   const drawer = (
     <div>
-      <Toolbar />
-
-      {/* Profile section with avatar, name, and job title */}
-      <Box
-        sx={{
-          display: "flex",
-          alignItems: "center",
-          flexDirection: "column",
-          p: 2,
-        }}
-      >
-        <Avatar
-          src="/images/user-avatar.jpg"
-          alt="User Avatar"
-          sx={{ width: 80, height: 80, mb: 1 }}
-        />
-        <Typography variant="h6" noWrap>
-          Mohammed Nasser
-        </Typography>
-        <Typography variant="body2" color="text.secondary">
-          Frontend Developer
-        </Typography>
-      </Box>
-
       <Divider />
       {renderList(mainItems)}
       <Divider />
-      {renderList(secondaryItems)}
-      <Divider />
       {renderList(chartItems)}
+      <Divider />
+      {renderList(ListItems)}
     </div>
   );
 

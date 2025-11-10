@@ -1,58 +1,67 @@
-import { Box, Typography, Paper, Stack } from "@mui/material";
+import Box from "@mui/material/Box";
+import IconButton from "@mui/material/IconButton";
+import Stack from "@mui/material/Stack";
+import Typography from "@mui/material/Typography";
+import FileDownloadIcon from "@mui/icons-material/FileDownload";
+import Paper from "@mui/material/Paper";
+import Linechart from "../../components/lineChart";
 import Piechart from "../../components/pieChart";
-import Barchart from "../../components/barChart";
-import GeographyChart from "../../components/geo"; // ✅ ضفنا الماب هنا
+import Barchart2 from "../../components/barChart2";
 
-export default function Row3() {
+export default function Row2() {
   return (
     <Box
       sx={{
         display: "grid",
         gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))",
-        gap: 2,
+        gap: 3,
+        mt: 2,
       }}
     >
-      {/* ====== Campaign Pie Chart ====== */}
-      <Paper sx={{ p: 2 }}>
+      <Box
+        sx={{
+          p: 3,
+          bgcolor: "background.paper",
+          borderRadius: 2,
+          boxShadow:
+            "0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1)",
+          transition: "box-shadow 0.3s ease-in-out",
+          "&:hover": {
+            boxShadow:
+              "0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1)",
+          },
+        }}
+      >
         <Typography color="secondary.main" fontWeight="bold" fontSize={22}>
-          Campaign
+          Line Chart
         </Typography>
-
-        <Box sx={{ height: 200 }}>
-          <Piechart isDash={true} />
+        <Box sx={{ height: 400 }}>
+          <Linechart />
         </Box>
+      </Box>
 
-        <Stack spacing={0.5} mt={1}>
-          <Typography variant="body1" fontWeight="bold" textAlign='center'>
-            $48,352 revenue generated
-          </Typography>
-          <Typography variant="body2" color="text.secondary" textAlign='center'>
-            includes extra misc expenditures and costs
-          </Typography>
-        </Stack>
-      </Paper>
-
-      {/* ====== Sales Quantity Bar Chart ====== */}
-      <Paper sx={{ p: '16px 16px 0' }}>
+      {/* � Bar Chart */}
+      <Box
+        sx={{
+          p: 3,
+          bgcolor: "background.paper",
+          borderRadius: 2,
+          boxShadow:
+            "0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1)",
+          transition: "box-shadow 0.3s ease-in-out",
+          "&:hover": {
+            boxShadow:
+              "0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1)",
+          },
+        }}
+      >
         <Typography color="secondary.main" fontWeight="bold" fontSize={22}>
-          Sales Quantity
+          Bar Chart
         </Typography>
-
-        <Box sx={{ height: 300 }}>
-          <Barchart isDash={true} />
+        <Box sx={{ height: 400 }}>
+          <Piechart isDash={false} />
         </Box>
-      </Paper>
-
-      {/* ====== Geography Map ====== */}
-      <Paper sx={{ p: 2 }}>
-        <Typography color="secondary.main" fontWeight="bold" fontSize={22}>
-          Geography Based Traffic
-        </Typography>
-
-        <Box sx={{ height: 250, mt: 1 }}>
-          <GeographyChart isDash={true} />
-        </Box>
-      </Paper>
+      </Box>
     </Box>
   );
 }

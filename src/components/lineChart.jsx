@@ -1,142 +1,206 @@
-import { Box, useTheme, useMediaQuery } from "@mui/material";
+import { useEffect, useState } from "react";
+import { Box, Typography, useTheme } from "@mui/material";
 import { ResponsiveLine } from "@nivo/line";
 
-export default function Linechart() {
-  const theme = useTheme();
-  const isMobile = useMediaQuery(theme.breakpoints.down("sm")); 
+export default function BeaCukaiLineCharts() {
+  const [rawData, setRawData] = useState([]);
+
+  useEffect(() => {
+    fetch("http://localhost:8080/api/bea-cukai/data")
+      .then((res) => res.json())
+      .then((res) => {
+        setRawData(Array.isArray(res) ? res : res.data);
+      })
+      .catch((err) => console.error(err));
+  }, []);
+
+  const byNegara = groupBy(rawData, "negara");
 
   return (
-   
+    <Box>
+      <ChartSection title="Berdasarkan Negara" data={byNegara} />
+    </Box>
+  );
+}
+
+function formatNumber(value) {
+  if (value >= 1_000_000_000)
+    return (value / 1_000_000_000).toFixed(1) + "B USD";
+  if (value >= 1_000_000) return (value / 1_000_000).toFixed(1) + "M USD";
+  if (value >= 1_000) return (value / 1_000).toFixed(1) + "K USD";
+  return value + " USD";
+}
+
+const MONTH_ORDER = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];
+
+function groupBy(data, key) {
+  if (!Array.isArray(data)) return [];
+
+  const grouped = {};
+
+  data.forEach((item) => {
+    const groupName = item[key];
+    const month = formatMonth(item.bulan);
+
+    if (!grouped[groupName]) {
+      grouped[groupName] = MONTH_ORDER.reduce(
+        (obj, m) => ({ ...obj, [m]: 0 }),
+        {}
+      );
+    }
+
+    grouped[groupName][month] += item.nilai;
+  });
+
+  return Object.entries(grouped).map(([id, months]) => ({
+    id,
+    data: MONTH_ORDER.map((m) => ({
+      x: m,
+      y: months[m] ?? 0,
+    })),
+  }));
+}
+
+function formatMonth(bulanStr) {
+  const monthMap = {
+    Januari: "Jan",
+    Februari: "Feb",
+    Maret: "Mar",
+    April: "Apr",
+    Mei: "May",
+    Juni: "Jun",
+    Juli: "Jul",
+    Agustus: "Aug",
+    September: "Sep",
+    Oktober: "Oct",
+    November: "Nov",
+    Desember: "Dec",
+  };
+  const name = bulanStr.split("] ")[1];
+  return monthMap[name] || name;
+}
+
+function ChartSection({ data }) {
+  const theme = useTheme();
+
+  return (
+    <Box height={400} my={1}>
       <ResponsiveLine
         data={data}
-        curve="catmullRom"
-        margin={{ top: 50, right: isMobile ? 20 : 110, bottom: 60, left: 60 }}
-        yScale={{
-          type: "linear",
-          min: "auto",
-          max: "auto",
-          stacked: false,
-          reverse: false,
-        }}
+        margin={{ top: 20, right: 110, bottom: 40, left: 70 }}
+        xScale={{ type: "point" }}
+        yScale={{ type: "linear", min: 0, max: "auto" }}
+        curve="monotoneX"
+        lineWidth={2}
+        pointSize={6}
+        pointColor={theme.palette.background.paper}
+        pointBorderWidth={2}
+        pointBorderColor={{ from: "serieColor" }}
+        pointLabelYOffset={-12}
+        enableArea={true}
+        areaBaselineValue={0}
+        areaOpacity={0.1}
+        useMesh={true}
+        enableGridX={false}
+        axisTop={null}
+        axisRight={null}
         axisBottom={{
-          legend: "Months",
-          legendOffset: 31,
-          legendPosition: "middle",
+          orient: "bottom",
+          tickSize: 5,
+          tickPadding: 5,
+          tickRotation: 0,
+          fontSize: 12,
         }}
         axisLeft={{
-          legend: "Users Count",
-          legendOffset: -40,
-          legendPosition: "middle",
+          orient: "left",
+          tickSize: 5,
+          tickPadding: 5,
+          tickRotation: 0,
+          format: formatNumber,
+          fontSize: 12,
         }}
-        pointSize={8}
-        pointColor={{ theme: "background" }}
-        pointBorderWidth={2}
-        pointBorderColor={{ from: "seriesColor" }}
-        pointLabelYOffset={-12}
-        enableTouchCrosshair={true}
-        useMesh={true}
-        legends={[
-          {
-            anchor: isMobile ? "bottom" : "bottom-right", 
-            direction: isMobile ? "row" : "column",
-            translateY: isMobile ? 60 : 0,
-            translateX: isMobile ? 0 : 100,
-            itemWidth: 80,
-            itemHeight: 22,
-            symbolShape: "circle",
-            itemTextColor: theme.palette.text.primary,
-          },
-        ]}
+        gridYValues={5}
         theme={{
-          textColor: theme.palette.text.primary,
           axis: {
-            ticks: { text: { fill: theme.palette.text.primary } },
-            legend: { text: { fill: theme.palette.text.primary } },
+            ticks: {
+              text: {
+                fill: theme.palette.text.secondary,
+                fontSize: 11,
+              },
+              line: {
+                stroke: theme.palette.divider,
+              },
+            },
           },
           grid: {
-            line: { stroke: theme.palette.divider, strokeWidth: 1 },
+            line: {
+              stroke: theme.palette.divider,
+              strokeWidth: 1,
+              strokeDasharray: "4 4",
+            },
+          },
+          crosshair: {
+            line: {
+              stroke: theme.palette.text.secondary,
+              strokeWidth: 1,
+              strokeOpacity: 0.35,
+            },
+          },
+          legends: {
+            text: {
+              fill: theme.palette.text.primary,
+              fontSize: 12,
+            },
           },
           tooltip: {
             container: {
               background: theme.palette.background.paper,
               color: theme.palette.text.primary,
-              fontSize: 12,
+              fontSize: "12px",
+              borderRadius: "4px",
+              boxShadow: theme.shadows[3],
+              padding: "8px 12px",
             },
           },
         }}
+        legends={[
+          {
+            anchor: "right",
+            direction: "column",
+            justify: false,
+            translateX: 100,
+            translateY: 0,
+            itemsSpacing: 4,
+            itemDirection: "left-to-right",
+            itemWidth: 80,
+            itemHeight: 20,
+            symbolSize: 10,
+            symbolShape: "circle",
+            itemTextColor: theme.palette.text.secondary,
+            effects: [
+              {
+                on: "hover",
+                style: {
+                  itemTextColor: theme.palette.primary.main,
+                },
+              },
+            ],
+          },
+        ]}
       />
-    
+    </Box>
   );
 }
-
-
-const data = [
-  {
-    id: "Admins",
-    data: [
-      { x: "Jan", y: 5 },
-      { x: "Feb", y: 8 },
-      { x: "Mar", y: 12 },
-      { x: "Apr", y: 9 },
-      { x: "May", y: 14 },
-      { x: "Jun", y: 11 },
-      { x: "Jul", y: 15 },
-      { x: "Aug", y: 10 },
-      { x: "Sep", y: 18 },
-      { x: "Oct", y: 20 },
-      { x: "Nov", y: 17 },
-      { x: "Dec", y: 22 },
-    ],
-  },
-  {
-    id: "Managers",
-    data: [
-      { x: "Jan", y: 10 },
-      { x: "Feb", y: 12 },
-      { x: "Mar", y: 14 },
-      { x: "Apr", y: 13 },
-      { x: "May", y: 18 },
-      { x: "Jun", y: 15 },
-      { x: "Jul", y: 20 },
-      { x: "Aug", y: 17 },
-      { x: "Sep", y: 22 },
-      { x: "Oct", y: 25 },
-      { x: "Nov", y: 23 },
-      { x: "Dec", y: 28 },
-    ],
-  },
-  {
-    id: "Users",
-    data: [
-      { x: "Jan", y: 50 },
-      { x: "Feb", y: 55 },
-      { x: "Mar", y: 60 },
-      { x: "Apr", y: 65 },
-      { x: "May", y: 70 },
-      { x: "Jun", y: 80 },
-      { x: "Jul", y: 85 },
-      { x: "Aug", y: 90 },
-      { x: "Sep", y: 95 },
-      { x: "Oct", y: 100 },
-      { x: "Nov", y: 105 },
-      { x: "Dec", y: 110 },
-    ],
-  },
-  {
-    id: "Guests",
-    data: [
-      { x: "Jan", y: 20 },
-      { x: "Feb", y: 18 },
-      { x: "Mar", y: 22 },
-      { x: "Apr", y: 25 },
-      { x: "May", y: 28 },
-      { x: "Jun", y: 26 },
-      { x: "Jul", y: 30 },
-      { x: "Aug", y: 35 },
-      { x: "Sep", y: 32 },
-      { x: "Oct", y: 38 },
-      { x: "Nov", y: 36 },
-      { x: "Dec", y: 40 },
-    ],
-  },
-];

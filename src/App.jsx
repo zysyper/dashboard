@@ -12,7 +12,9 @@ function App() {
   const theme = useMemo(() => createTheme(getDesignTokens(mode)), [mode]);
 
   //  Media query: من 900 إلى 1000
-  const isMediumRange = useMediaQuery("(min-width:900px) and (max-width:950px)");
+  const isMediumRange = useMediaQuery(
+    "(min-width:900px) and (max-width:950px)"
+  );
 
   //  Drawer width حسب الحالة
   const drawerWidth = isMediumRange ? 180 : 280;
@@ -46,22 +48,15 @@ function App() {
     <ThemeProvider theme={theme}>
       <CssBaseline />
       <Box sx={{ display: "flex" }}>
-        {/*  Appbar */}
-        <Appbar
-          drawerWidth={drawerWidth}
-          handleDrawerToggle={handleDrawerToggle}
-          mode={mode}
-          setMode={setMode}
-        />
-
+        {/* Appbar */}
+        <Appbar mode={mode} setMode={setMode} />
         {/*  Sidebar Drawer */}
-        <DrawerComp
+        {/* <DrawerComp
           drawerWidth={drawerWidth}
           mobileOpen={mobileOpen}
           handleDrawerTransitionEnd={handleDrawerTransitionEnd}
           handleDrawerClose={handleDrawerClose}
-        />
-
+        /> */}
         {/*  Main Content */}
         <Box
           component="main"
@@ -70,8 +65,8 @@ function App() {
             p: 2,
             overflowX: "hidden",
             width: { md: `calc(100% - ${drawerWidth}px)` },
-            maxWidth:1800,
-            margin:'auto'
+            maxWidth: 1800,
+            margin: "auto",
           }}
         >
           <Toolbar />

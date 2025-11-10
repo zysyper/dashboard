@@ -36,23 +36,23 @@ export default function Barchart({ isDash = false }) {
         isDash
           ? null
           : {
-            tickSize: 5,
-            tickPadding: 5,
-            legend: "Country",
-            legendPosition: "middle",
-            legendOffset: 32,
-          }
+              tickSize: 5,
+              tickPadding: 5,
+              legend: "Country",
+              legendPosition: "middle",
+              legendOffset: 32,
+            }
       }
       axisLeft={
         isDash
           ? null
           : {
-            tickSize: 5,
-            tickPadding: 5,
-            legend: "Value",
-            legendPosition: "middle",
-            legendOffset: -50,
-          }
+              tickSize: 5,
+              tickPadding: 5,
+              legend: "Value",
+              legendPosition: "middle",
+              legendOffset: -50,
+            }
       }
       labelSkipWidth={12}
       labelSkipHeight={12}
@@ -61,17 +61,17 @@ export default function Barchart({ isDash = false }) {
         isDash
           ? []
           : [
-            {
-              dataFrom: "keys",
-              anchor: "bottom-right",
-              direction: "column",
-              translateX: 120,
-              itemWidth: 100,
-              itemHeight: 20,
-              symbolSize: 20,
-              itemTextColor: theme.palette.text.primary,
-            },
-          ]
+              {
+                dataFrom: "keys",
+                anchor: "bottom-right",
+                direction: "column",
+                translateX: 120,
+                itemWidth: 100,
+                itemHeight: 20,
+                symbolSize: 20,
+                itemTextColor: theme.palette.text.primary,
+              },
+            ]
       }
       theme={{
         textColor: theme.palette.text.primary,
