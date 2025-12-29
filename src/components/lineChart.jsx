@@ -1,206 +1,195 @@
-import { useEffect, useState } from "react";
-import { Box, Typography, useTheme } from "@mui/material";
-import { ResponsiveLine } from "@nivo/line";
+import { useContext, useMemo } from "react";
+import { LineChart } from "@mui/x-charts/LineChart";
+import {
+  Card,
+  CardContent,
+  Typography,
+  Box,
+  CircularProgress,
+  Stack,
+} from "@mui/material";
+import { DataContext } from "../context/DataContext";
 
-export default function BeaCukaiLineCharts() {
-  const [rawData, setRawData] = useState([]);
+function TradeLineChart({ unitType = "KG" }) {
+  const { records, loading, error } = useContext(DataContext);
 
-  useEffect(() => {
-    fetch("http://localhost:8080/api/bea-cukai/data")
-      .then((res) => res.json())
-      .then((res) => {
-        setRawData(Array.isArray(res) ? res : res.data);
-      })
-      .catch((err) => console.error(err));
-  }, []);
+  // Proses data untuk chart
+  const chartData = useMemo(() => {
+    if (!records || records.length === 0) return null;
 
-  const byNegara = groupBy(rawData, "negara");
+    // Ambil tahun saat ini
+    const currentYear = new Date().getFullYear();
+    const startYear = currentYear - 4; // 5 tahun terakhir
+
+    // Filter data 5 tahun terakhir berdasarkan unitType
+    const filteredRecords = records.filter((record) => {
+      if (unitType === "KG" && record.satuan !== "KG") return false;
+      if (unitType === "USD" && record.satuan !== "USD") return false;
+      if (!record.periode) return false;
+
+      const year = parseInt(record.periode.split("-")[0]);
+      return year >= startYear && year <= currentYear;
+    });
+
+    // Group data per bulan-tahun untuk IMPORT dan EXPORT
+    const importData = {};
+    const exportData = {};
+
+    filteredRecords.forEach((record) => {
+      const [year, month] = record.periode.split("-");
+      const key = `${year}-${month}`;
+
+      if (record.jenis === "IMPORT") {
+        if (!importData[key]) importData[key] = 0;
+        importData[key] += record.unit || 0;
+      } else if (record.jenis === "EXPORT") {
+        if (!exportData[key]) exportData[key] = 0;
+        exportData[key] += record.unit || 0;
+      }
+    });
+
+    // Buat array untuk semua bulan dari startYear-01 hingga currentYear-12
+    const importMonthly = [];
+    const exportMonthly = [];
+    const labels = [];
+
+    for (let year = startYear; year <= currentYear; year++) {
+      for (let month = 1; month <= 12; month++) {
+        const monthStr = month.toString().padStart(2, "0");
+        const key = `${year}-${monthStr}`;
+
+        importMonthly.push(importData[key] || 0);
+        exportMonthly.push(exportData[key] || 0);
+
+        // Format label (Jan 2021, Feb 2021, dst)
+        const monthNames = [
+          "Jan",
+          "Feb",
+          "Mar",
+          "Apr",
+          "Mei",
+          "Jun",
+          "Jul",
+          "Agu",
+          "Sep",
+          "Okt",
+          "Nov",
+          "Des",
+        ];
+        labels.push(`${monthNames[month - 1]} ${year}`);
+      }
+    }
+
+    return {
+      labels,
+      import: importMonthly,
+      export: exportMonthly,
+    };
+  }, [records, unitType]);
+
+  if (loading) {
+    return (
+      <Box
+        display="flex"
+        justifyContent="center"
+        alignItems="center"
+        minHeight={400}
+      >
+        <CircularProgress />
+      </Box>
+    );
+  }
+
+  if (error) {
+    return (
+      <Card>
+        <CardContent>
+          <Typography color="error">Error: {error}</Typography>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  if (!chartData || chartData.labels.length === 0) {
+    return (
+      <Card>
+        <CardContent>
+          <Typography>Tidak ada data untuk ditampilkan</Typography>
+        </CardContent>
+      </Card>
+    );
+  }
 
   return (
     <Box>
-      <ChartSection title="Berdasarkan Negara" data={byNegara} />
+      <Stack
+        direction="row"
+        justifyContent="space-between"
+        alignItems="center"
+        mb={3}
+        mt={2}
+        flexWrap="wrap"
+        gap={2}
+      >
+        <Box>
+          <Typography variant="h5" gutterBottom>
+            Data Export & Import 5 Tahun Terakhir
+          </Typography>
+          <Typography variant="body2" color="text.secondary">
+            Total unit perdagangan per bulan dalam {unitType}
+          </Typography>
+        </Box>
+      </Stack>
+
+      <Box sx={{ width: "100%", height: 500 }}>
+        <LineChart
+          xAxis={[
+            {
+              data: Array.from(
+                { length: chartData.labels.length },
+                (_, i) => i
+              ),
+              scaleType: "point",
+              valueFormatter: (value) => chartData.labels[value] || "",
+            },
+          ]}
+          series={[
+            {
+              data: chartData.export,
+              label: `Export (${unitType})`,
+              color: "#2e7d32",
+              showMark: false,
+            },
+            {
+              data: chartData.import,
+              label: `Import (${unitType})`,
+              color: "#1976d2",
+              showMark: false,
+            },
+          ]}
+          height={450}
+          margin={{ left: 30, right: 30, top: 30, bottom: 30 }}
+          slotProps={{
+            legend: {
+              direction: "row",
+              position: { vertical: "top", horizontal: "middle" },
+              padding: 0,
+            },
+          }}
+          sx={{
+            "& .MuiChartsAxis-tickLabel": {
+              fontSize: "0.7rem",
+              fontStyle: "italic",
+            },
+            "& .MuiChartsAxis-bottom .MuiChartsAxis-tickLabel": {
+              transform: "rotate(-45deg) translateX(-10px)",
+            },
+          }}
+          grid={{ vertical: true, horizontal: true }}
+        />
+      </Box>
     </Box>
   );
 }
 
-function formatNumber(value) {
-  if (value >= 1_000_000_000)
-    return (value / 1_000_000_000).toFixed(1) + "B USD";
-  if (value >= 1_000_000) return (value / 1_000_000).toFixed(1) + "M USD";
-  if (value >= 1_000) return (value / 1_000).toFixed(1) + "K USD";
-  return value + " USD";
-}
-
-const MONTH_ORDER = [
-  "Jan",
-  "Feb",
-  "Mar",
-  "Apr",
-  "May",
-  "Jun",
-  "Jul",
-  "Aug",
-  "Sep",
-  "Oct",
-  "Nov",
-  "Dec",
-];
-
-function groupBy(data, key) {
-  if (!Array.isArray(data)) return [];
-
-  const grouped = {};
-
-  data.forEach((item) => {
-    const groupName = item[key];
-    const month = formatMonth(item.bulan);
-
-    if (!grouped[groupName]) {
-      grouped[groupName] = MONTH_ORDER.reduce(
-        (obj, m) => ({ ...obj, [m]: 0 }),
-        {}
-      );
-    }
-
-    grouped[groupName][month] += item.nilai;
-  });
-
-  return Object.entries(grouped).map(([id, months]) => ({
-    id,
-    data: MONTH_ORDER.map((m) => ({
-      x: m,
-      y: months[m] ?? 0,
-    })),
-  }));
-}
-
-function formatMonth(bulanStr) {
-  const monthMap = {
-    Januari: "Jan",
-    Februari: "Feb",
-    Maret: "Mar",
-    April: "Apr",
-    Mei: "May",
-    Juni: "Jun",
-    Juli: "Jul",
-    Agustus: "Aug",
-    September: "Sep",
-    Oktober: "Oct",
-    November: "Nov",
-    Desember: "Dec",
-  };
-  const name = bulanStr.split("] ")[1];
-  return monthMap[name] || name;
-}
-
-function ChartSection({ data }) {
-  const theme = useTheme();
-
-  return (
-    <Box height={400} my={1}>
-      <ResponsiveLine
-        data={data}
-        margin={{ top: 20, right: 110, bottom: 40, left: 70 }}
-        xScale={{ type: "point" }}
-        yScale={{ type: "linear", min: 0, max: "auto" }}
-        curve="monotoneX"
-        lineWidth={2}
-        pointSize={6}
-        pointColor={theme.palette.background.paper}
-        pointBorderWidth={2}
-        pointBorderColor={{ from: "serieColor" }}
-        pointLabelYOffset={-12}
-        enableArea={true}
-        areaBaselineValue={0}
-        areaOpacity={0.1}
-        useMesh={true}
-        enableGridX={false}
-        axisTop={null}
-        axisRight={null}
-        axisBottom={{
-          orient: "bottom",
-          tickSize: 5,
-          tickPadding: 5,
-          tickRotation: 0,
-          fontSize: 12,
-        }}
-        axisLeft={{
-          orient: "left",
-          tickSize: 5,
-          tickPadding: 5,
-          tickRotation: 0,
-          format: formatNumber,
-          fontSize: 12,
-        }}
-        gridYValues={5}
-        theme={{
-          axis: {
-            ticks: {
-              text: {
-                fill: theme.palette.text.secondary,
-                fontSize: 11,
-              },
-              line: {
-                stroke: theme.palette.divider,
-              },
-            },
-          },
-          grid: {
-            line: {
-              stroke: theme.palette.divider,
-              strokeWidth: 1,
-              strokeDasharray: "4 4",
-            },
-          },
-          crosshair: {
-            line: {
-              stroke: theme.palette.text.secondary,
-              strokeWidth: 1,
-              strokeOpacity: 0.35,
-            },
-          },
-          legends: {
-            text: {
-              fill: theme.palette.text.primary,
-              fontSize: 12,
-            },
-          },
-          tooltip: {
-            container: {
-              background: theme.palette.background.paper,
-              color: theme.palette.text.primary,
-              fontSize: "12px",
-              borderRadius: "4px",
-              boxShadow: theme.shadows[3],
-              padding: "8px 12px",
-            },
-          },
-        }}
-        legends={[
-          {
-            anchor: "right",
-            direction: "column",
-            justify: false,
-            translateX: 100,
-            translateY: 0,
-            itemsSpacing: 4,
-            itemDirection: "left-to-right",
-            itemWidth: 80,
-            itemHeight: 20,
-            symbolSize: 10,
-            symbolShape: "circle",
-            itemTextColor: theme.palette.text.secondary,
-            effects: [
-              {
-                on: "hover",
-                style: {
-                  itemTextColor: theme.palette.primary.main,
-                },
-              },
-            ],
-          },
-        ]}
-      />
-    </Box>
-  );
-}
+export default TradeLineChart;

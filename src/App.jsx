@@ -1,27 +1,40 @@
 import { useState, useMemo, useEffect } from "react";
 import Appbar from "./components/Appbar";
-import DrawerComp from "./components/Drawer";
 import { Box, Toolbar, CssBaseline, useMediaQuery } from "@mui/material";
 import { ThemeProvider, createTheme } from "@mui/material/styles";
 import getDesignTokens from "./theme";
 import { Outlet } from "react-router-dom";
+import { DataContext } from "./context/DataContext";
 
 function App() {
   //  Theme mode (dark / light)
   const [mode, setMode] = useState(() => localStorage.mode || "dark");
   const theme = useMemo(() => createTheme(getDesignTokens(mode)), [mode]);
 
-  //  Media query: من 900 إلى 1000
+  const [records, setRecords] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+
+  useEffect(() => {
+    fetch("http://localhost:8080/api/records?all=true")
+      .then((res) => {
+        if (!res.ok) throw new Error("Gagal memuat data API");
+        return res.json();
+      })
+      .then((json) => {
+        setRecords(json.content || []);
+        setLoading(false);
+      })
+      .catch((err) => {
+        setError(err.message);
+        setLoading(false);
+      });
+  }, []);
+
   const isMediumRange = useMediaQuery(
-    "(min-width:900px) and (max-width:950px)"
+    "(min-width:800px) and (max-width:850px)"
   );
-
-  //  Drawer width حسب الحالة
-  const drawerWidth = isMediumRange ? 180 : 280;
-
-  //  Drawer state for mobile
-  const [mobileOpen, setMobileOpen] = useState(false);
-  const [isClosing, setIsClosing] = useState(false);
+  const drawerWidth = isMediumRange ? 130 : 230;
 
   //  Save mode preference
   useEffect(() => {
@@ -29,50 +42,31 @@ function App() {
   }, [mode]);
 
   //  Drawer animation handlers
-  const handleDrawerClose = () => {
-    setIsClosing(true);
-    setMobileOpen(false);
-  };
-
-  const handleDrawerTransitionEnd = () => {
-    setIsClosing(false);
-  };
-
-  const handleDrawerToggle = () => {
-    if (!isClosing) {
-      setMobileOpen(!mobileOpen);
-    }
-  };
 
   return (
     <ThemeProvider theme={theme}>
       <CssBaseline />
-      <Box sx={{ display: "flex" }}>
-        {/* Appbar */}
-        <Appbar mode={mode} setMode={setMode} />
-        {/*  Sidebar Drawer */}
-        {/* <DrawerComp
-          drawerWidth={drawerWidth}
-          mobileOpen={mobileOpen}
-          handleDrawerTransitionEnd={handleDrawerTransitionEnd}
-          handleDrawerClose={handleDrawerClose}
-        /> */}
-        {/*  Main Content */}
-        <Box
-          component="main"
-          sx={{
-            flexGrow: 1,
-            p: 2,
-            overflowX: "hidden",
-            width: { md: `calc(100% - ${drawerWidth}px)` },
-            maxWidth: 1800,
-            margin: "auto",
-          }}
-        >
-          <Toolbar />
-          <Outlet />
+      <DataContext.Provider value={{ records, loading, error }}>
+        <Box sx={{ display: "flex" }}>
+          {/* Appbar */}
+          <Appbar mode={mode} setMode={setMode} />
+          {/*  Main Content */}
+          <Box
+            component="main"
+            sx={{
+              flexGrow: 1,
+              p: 2,
+              overflowX: "hidden",
+              width: { md: `calc(100% - ${drawerWidth}px)` },
+              maxWidth: 1800,
+              margin: "auto",
+            }}
+          >
+            <Toolbar />
+            <Outlet />
+          </Box>
         </Box>
-      </Box>
+      </DataContext.Provider>
     </ThemeProvider>
   );
 }

@@ -84,7 +84,7 @@ export default function Appbar({
         {/* Logo (hidden on extra-small screens) */}
         <Box
           component="img"
-          src="/images/png-clipart-directorate-general-of-customs-and-excise-kantor-pengawasan-dan-pelayanan-bea-cukai-tipe-madya-pabean-tanjung-emas-kantor-pengawasan-dan-pelayanan-bea-dan-cukai-kppbc-import-cupboard-miscellaneous-f.png"
+          src="/images/1714018465_logo_kementerian.png"
           alt="Logo"
           sx={{
             height: 36,
