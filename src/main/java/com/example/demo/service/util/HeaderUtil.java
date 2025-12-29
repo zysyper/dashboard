@@ -11,12 +11,13 @@ import java.util.Map;
 public class HeaderUtil {
 
     // mapping nama header menjadi index kolom (lower-case, trimmed)
-   public static Map<String, Integer> buildIndex(Row row) {
+    public static Map<String, Integer> buildIndex(Row row) {
         Map<String, Integer> idx = new HashMap<>();
 
         for (int i = 0; i < row.getLastCellNum(); i++) {
             Cell c = row.getCell(i);
-            if (c == null) continue;
+            if (c == null)
+                continue;
 
             String header = c.getStringCellValue().trim().toLowerCase(Locale.ROOT);
 
@@ -35,16 +36,20 @@ public class HeaderUtil {
                 && map.containsKey("unit");
     }
 
-public static String getCellString(Row row, Integer col) {
-        if (col == null) return null;
-        Cell cell = row.getCell(col);
-        if (cell == null) return null;
+    public static String getCellString(Cell cell) {
+        if (cell == null)
+            return null;
 
         switch (cell.getCellType()) {
-            case STRING: return cell.getStringCellValue().trim();
-            case NUMERIC: return String.valueOf((long) cell.getNumericCellValue());
-            case BLANK:   return null;
-            default:      return cell.toString().trim();}
+            case STRING:
+                return cell.getStringCellValue().trim();
+            case NUMERIC:
+                return String.valueOf((long) cell.getNumericCellValue());
+            case BLANK:
+                return null;
+            default:
+                return cell.toString().trim();
+        }
     }
 
     public static String getCsvValue(String[] row, Integer index) {
@@ -94,5 +99,5 @@ public static String getCellString(Row row, Integer col) {
             return null;
         return s.trim().toLowerCase(Locale.ROOT).replace(' ', ' ');
     }
-    
+
 }

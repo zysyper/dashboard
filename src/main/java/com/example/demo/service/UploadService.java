@@ -14,11 +14,15 @@ import org.apache.poi.ss.usermodel.WorkbookFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.io.BufferedReader;
 import java.io.InputStream;
+import java.io.InputStreamReader;
 import java.math.BigDecimal;
 import java.time.YearMonth;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
+import java.util.regex.Pattern;
+import java.util.regex.Matcher;
 
 @Service
 public class UploadService {
@@ -35,261 +39,273 @@ public class UploadService {
         long t0 = System.currentTimeMillis();
         UploadResult result = new UploadResult();
 
-       // ===== 1. Validasi file =====
         if (file == null || file.isEmpty()) {
-            result.getErrorsSample().add("File kosong atau tidak ada.");
+            result.getErrorsSample().add("File kosong.");
             result.setSuccess(false);
             result.setDurationMs(System.currentTimeMillis() - t0);
             return result;
         }
 
-        // ===== 2. Parse enum jenis & satuan =====
         Jenis jenis;
         Satuan satuan;
 
         try {
             jenis = Jenis.valueOf(jenisStr.toUpperCase(Locale.ROOT));
-        } catch (Exception e) {
-            result.getErrorsSample().add("Parameter 'jenis' tidak valid. Harus EXPORT atau IMPORT.");
-            result.setSuccess(false);
-            result.setDurationMs(System.currentTimeMillis() - t0);
-            return result;
-        }
-
-        try {
             satuan = Satuan.valueOf(satuanStr.toUpperCase(Locale.ROOT));
         } catch (Exception e) {
-            result.getErrorsSample().add("Parameter 'satuan' tidak valid. Harus USD atau KG.");
+            result.getErrorsSample().add("Parameter enum tidak valid.");
             result.setSuccess(false);
             result.setDurationMs(System.currentTimeMillis() - t0);
             return result;
         }
 
         List<RecordEntity> records = new ArrayList<>();
-
         try {
-            String filename = Optional.ofNullable(file.getOriginalFilename()).orElse("").toLowerCase(Locale.ROOT);
+            String filename = file.getOriginalFilename().toLowerCase(Locale.ROOT);
 
             if (filename.endsWith(".xlsx")) {
-                parseXlsx(file, jenis, satuan, records, result);
+                parseXlsxFast(file, jenis, satuan, records, result);
             } else if (filename.endsWith(".csv")) {
-                // TODO: implementasi parsing CSV kalau nanti dibutuhkan
-                result.getErrorsSample().add("Parsing CSV belum diimplementasikan.");
-                result.setSuccess(false);
-                result.setDurationMs(System.currentTimeMillis() - t0);
-                return result;
+                parseCsv(file, jenis, satuan, records, result);
             } else {
-                result.getErrorsSample().add("Tipe file tidak dikenal. Harus .xlsx atau .csv.");
-                result.setSuccess(false);
-                result.setDurationMs(System.currentTimeMillis() - t0);
-                return result;
+                result.getErrorsSample().add("Format tidak didukung.");
             }
+
         } catch (Exception e) {
             result.getErrorsSample().add("Gagal memproses file: " + e.getMessage());
-            result.setSuccess(false);
-            result.setDurationMs(System.currentTimeMillis() - t0);
-            return result;
         }
 
-        // ===== 3. Simpan ke database =====
-        if (!records.isEmpty()) {
+        if (!records.isEmpty())
             recordRepository.saveAll(records);
-        }
 
         result.setSuccess(result.getErrorsSample().isEmpty());
         result.setDurationMs(System.currentTimeMillis() - t0);
         return result;
     }
 
-    // =========================================================
-    // ===============  PARSING XLSX  ==========================
-    // =========================================================
-
-    private void parseXlsx(MultipartFile file,
-                           Jenis jenis,
-                           Satuan satuan,
-                           List<RecordEntity> out,
-                           UploadResult result) throws Exception {
+    // =============== XLSX SUPER FAST ===============
+    private void parseXlsxFast(
+            MultipartFile file,
+            Jenis jenis,
+            Satuan satuan,
+            List<RecordEntity> out,
+            UploadResult result) throws Exception {
 
         try (InputStream in = file.getInputStream();
-             Workbook workbook = WorkbookFactory.create(in)) {
+                Workbook workbook = WorkbookFactory.create(in)) {
 
             Sheet sheet = workbook.getSheetAt(0);
             Iterator<Row> it = sheet.rowIterator();
-
             if (!it.hasNext()) {
-                result.getErrorsSample().add("Sheet kosong, tidak ada header.");
+                result.getErrorsSample().add("Header kosong.");
                 return;
             }
 
-             // ----- header -----
             Row headerRow = it.next();
-            Map<String, Integer> idx = HeaderUtil.buildIndex(headerRow); // pastikan HeaderUtil punya method ini
-
-            if (!HeaderUtil.hasRequired(idx)) { // pastikan HeaderUtil.hasRequired(...) ada
-                result.getErrorsSample().add("Header tidak lengkap. Wajib: Kode HS, Negara, Pelabuhan, Tahun, Bulan, Unit");
+            Map<String, Integer> idx = HeaderUtil.buildIndex(headerRow);
+            if (!HeaderUtil.hasRequired(idx)) {
+                result.getErrorsSample().add("Header wajib tidak lengkap.");
                 return;
             }
 
-            int rowNum = 1; // human readable (mulai setelah header)
+            Map<String, CellCoord> mergedMap = buildMergedLookup(sheet);
 
+            int rowNum = 1;
             while (it.hasNext()) {
-                Row row = it.next();
                 rowNum++;
+                Row row = it.next();
 
                 try {
-                    String kodeHs = HeaderUtil.getCellString(row, idx.get("kode hs"));
-                    String negara = HeaderUtil.getCellString(row, idx.get("negara"));
-                    String pelabuhan = HeaderUtil.getCellString(row, idx.get("pelabuhan"));
-                    String tahunStr = HeaderUtil.getCellString(row, idx.get("tahun"));
-                    String bulanStr = HeaderUtil.getCellString(row, idx.get("bulan"));
-                    String unitStr = HeaderUtil.getCellString(row, idx.get("unit"));
+                    String kodeHs = fastGet(sheet, row, idx.get("kode hs"), mergedMap);
+                    String negara = fastGet(sheet, row, idx.get("negara"), mergedMap);
+                    String pelabuhan = fastGet(sheet, row, idx.get("pelabuhan"), mergedMap);
+                    String tahunStr = fastGet(sheet, row, idx.get("tahun"), mergedMap);
+                    String bulanStr = fastGet(sheet, row, idx.get("bulan"), mergedMap);
+                    String unitStr = fastGet(sheet, row, idx.get("unit"), mergedMap);
 
-                    Optional<RecordEntity> maybe = buildEntity(
-                            kodeHs,
-                            negara,
-                            pelabuhan,
-                            tahunStr,
-                            bulanStr,
-                            unitStr,
-                            rowNum,
-                            jenis,
-                            satuan,
-                            result
-                    );
-
-                    maybe.ifPresent(out::add);
-
-                } catch (Exception ex) {
-                    result.getErrorsSample().add(
-                            "Baris " + rowNum + ": Gagal proses baris: " + ex.getMessage()
-                    );
+                    buildEntity(kodeHs, negara, pelabuhan,
+                            tahunStr, bulanStr, unitStr,
+                            rowNum, jenis, satuan, result)
+                            .ifPresent(out::add);
+                } catch (Exception ignore) {
+                    result.getErrorsSample().add("Baris " + rowNum + " gagal dibaca.");
                 }
             }
         }
     }
 
-    // =========================================================
-    // ===============  BUILD ENTITY PER BARIS  ================
-    // =========================================================
+    private static class CellCoord {
+        int row;
+        int col;
 
-    private Optional<RecordEntity> buildEntity(String kodeHs,
-                                               String negara,
-                                               String pelabuhan,
-                                               String tahunStr,
-                                               String bulanStr,
-                                               String unitStr,
-                                               int rowNum,
-                                               Jenis jenis,
-                                               Satuan satuan,
-                                               UploadResult result) {
-
-        // --- Validasi minimal ---
-        if (kodeHs == null || kodeHs.isBlank()) {
-            result.getErrorsSample().add("Baris " + rowNum + ": Kode HS kosong, baris di-skip.");
-            return Optional.empty();
+        CellCoord(int r, int c) {
+            row = r;
+            col = c;
         }
+    }
 
-        // Tahun harus 4 digit
+    private Map<String, CellCoord> buildMergedLookup(Sheet sheet) {
+        Map<String, CellCoord> map = new HashMap<>();
+        for (var range : sheet.getMergedRegions()) {
+            int r0 = range.getFirstRow();
+            int c0 = range.getFirstColumn();
+            CellCoord src = new CellCoord(r0, c0);
+
+            for (int r = range.getFirstRow(); r <= range.getLastRow(); r++) {
+                for (int c = range.getFirstColumn(); c <= range.getLastColumn(); c++) {
+                    map.put(r + "_" + c, src);
+                }
+            }
+        }
+        return map;
+    }
+
+    private String fastGet(Sheet sheet, Row row, int col, Map<String, CellCoord> lookup) {
+        String key = row.getRowNum() + "_" + col;
+        CellCoord cc = lookup.get(key);
+        if (cc != null) {
+            Row r = sheet.getRow(cc.row);
+            if (r != null)
+                return HeaderUtil.getCellString(r.getCell(cc.col));
+        }
+        return HeaderUtil.getCellString(row.getCell(col));
+    }
+
+    // =============== CSV PARSER ===============
+    private void parseCsv(
+            MultipartFile file,
+            Jenis jenis,
+            Satuan satuan,
+            List<RecordEntity> out,
+            UploadResult result) throws Exception {
+
+        try (BufferedReader br = new BufferedReader(new InputStreamReader(file.getInputStream()))) {
+
+            String headerLine = br.readLine();
+            if (headerLine == null) {
+                result.getErrorsSample().add("CSV kosong.");
+                return;
+            }
+
+            String[] headers = headerLine.split(",");
+            Map<String, Integer> idx = new HashMap<>();
+            for (int i = 0; i < headers.length; i++) {
+                idx.put(headers[i].trim().toLowerCase(), i);
+            }
+
+            if (!HeaderUtil.hasRequired(idx)) {
+                result.getErrorsSample().add("Header CSV tidak lengkap.");
+                return;
+            }
+
+            String line;
+            int rowNum = 1;
+
+            while ((line = br.readLine()) != null) {
+                rowNum++;
+                String[] cols = line.split(",", -1);
+
+                try {
+                    String kodeHs = cols[idx.get("kode hs")];
+                    String negara = cols[idx.get("negara")];
+                    String pelabuhan = cols[idx.get("pelabuhan")];
+                    String tahunStr = cols[idx.get("tahun")];
+                    String bulanStr = cols[idx.get("bulan")];
+                    String unitStr = cols[idx.get("unit")];
+
+                    buildEntity(kodeHs, negara, pelabuhan,
+                            tahunStr, bulanStr, unitStr,
+                            rowNum, jenis, satuan, result)
+                            .ifPresent(out::add);
+
+                } catch (Exception e) {
+                    result.getErrorsSample().add("CSV baris " + rowNum + " error.");
+                }
+            }
+        }
+    }
+
+    // =============== Build Entity (tanpa perubahan besar) ===============
+    private Optional<RecordEntity> buildEntity(
+            String kodeHs, String negara, String pelabuhan,
+            String tahunStr, String bulanStr, String unitStr,
+            int rowNum, Jenis jenis, Satuan satuan,
+            UploadResult result) {
+
+        if (kodeHs == null || kodeHs.isBlank())
+            return Optional.empty();
+
         int tahun;
         try {
             tahun = Integer.parseInt(tahunStr.trim());
-            if (tahunStr.trim().length() != 4) {
-                throw new IllegalArgumentException("format tahun harus 4 digit");
-            }
+            if (tahunStr.trim().length() != 4)
+                return Optional.empty();
         } catch (Exception e) {
-            result.getErrorsSample().add("Baris " + rowNum + ": Tahun tidak valid (" + tahunStr + ")");
             return Optional.empty();
         }
 
-          // Bulan: bisa berisi "1", "01", atau string lain seperti "[01-01]" -> ambil saja bulan numeriknya
-        int bulan;
-        try {
-            bulan = parseMonth(bulanStr);
-        } catch (Exception e) {
-            result.getErrorsSample().add("Baris " + rowNum + ": Bulan tidak valid (" + bulanStr + ")");
+        Integer bulan = parseMonth(bulanStr);
+        if (bulan == null)
             return Optional.empty();
-        }
 
         YearMonth ym = YearMonth.of(tahun, bulan);
-        String periode = ym.format(YM_FMT); // YYYY-MM
+        String periode = ym.format(YM_FMT);
 
-        // Unit -> BigDecimal
         BigDecimal unit = null;
-        try {
-            if (unitStr != null && !unitStr.isBlank()) {
-                String normalized = unitStr.replace(",", "").trim();
-                unit = new BigDecimal(normalized);
+        if (unitStr != null && !unitStr.isBlank()) {
+            try {
+                unit = new BigDecimal(unitStr.replace(",", "").trim());
+            } catch (Exception e) {
+                return Optional.empty();
             }
-        } catch (Exception e) {
-            result.getErrorsSample().add("Baris " + rowNum + ": Unit tidak valid (" + unitStr + ")");
-            return Optional.empty();
         }
-RecordEntity entity = new RecordEntity();
-        entity.setProduk(kodeHs.trim());
-        entity.setNegara(normalizeName(negara));
-        entity.setPelabuhan(normalizeName(pelabuhan));
-        entity.setPeriode(periode);
-        entity.setUnit(unit);
 
-        // set enum dari parameter
-        entity.setJenis(jenis);
-        entity.setSatuan(satuan);
+        RecordEntity x = new RecordEntity();
+        x.setProduk(kodeHs.trim());
+        x.setNegara(negara == null ? null : negara.trim());
+        x.setPelabuhan(pelabuhan == null ? null : pelabuhan.trim());
+        x.setPeriode(periode);
+        x.setUnit(unit);
+        x.setJenis(jenis);
+        x.setSatuan(satuan);
 
-        return Optional.of(entity);
+        return Optional.of(x);
     }
-
-    // =========================================================
-    // ================= HELPER FUNCTIONS ======================
-    // =========================================================
 
     public static Integer parseMonth(String s) {
-    if (s == null) return null;
-    String t = s.trim().toLowerCase(java.util.Locale.ROOT);
+        if (s == null)
+            return null;
 
-    // 1) buang apapun di dalam [ ... ]  → "[31] Oktober" => "Oktober"
-    t = t.replaceAll("\\[[^\\]]*\\]", "").trim();
+        String t = s.trim().toLowerCase();
 
-    // 2) jika diawali angka 1-12, pakai itu → "10 - Oktober" => 10
-    java.util.regex.Matcher m = java.util.regex.Pattern.compile("^(\\d{1,2})\\b").matcher(t);
-    if (m.find()) {
-        int mm = Integer.parseInt(m.group(1));
-        if (mm >= 1 && mm <= 12) return mm;
+        t = t.replaceAll("\\[[^\\]]*\\]", "").trim();
+
+        Matcher m = Pattern.compile("^(\\d{1,2})\\b").matcher(t);
+        if (m.find()) {
+            int mm = Integer.parseInt(m.group(1));
+            if (mm >= 1 && mm <= 12)
+                return mm;
+        }
+
+        String[] p = t.split("\\s+");
+        if (p.length == 0)
+            return null;
+
+        Map<String, Integer> M = Map.ofEntries(
+                Map.entry("januari", 1), Map.entry("jan", 1),
+                Map.entry("februari", 2), Map.entry("feb", 2),
+                Map.entry("maret", 3), Map.entry("mar", 3),
+                Map.entry("april", 4), Map.entry("apr", 4),
+                Map.entry("mei", 5),
+                Map.entry("juni", 6), Map.entry("jun", 6),
+                Map.entry("juli", 7), Map.entry("jul", 7),
+                Map.entry("agustus", 8), Map.entry("agu", 8),
+                Map.entry("september", 9), Map.entry("sep", 9),
+                Map.entry("oktober", 10), Map.entry("okt", 10),
+                Map.entry("november", 11), Map.entry("nov", 11),
+                Map.entry("desember", 12), Map.entry("des", 12));
+
+        return M.getOrDefault(p[0], null);
     }
 
-    // 3) jika berupa nama bulan, ambil kata pertama → "oktober" => 10
-    String[] parts = t.split("\\s+");
-    if (parts.length > 0) {
-        String word = parts[0];
-        java.util.Map<String,Integer> M = new java.util.HashMap<>();
-        M.put("januari",1); M.put("jan",1);
-        M.put("februari",2); M.put("feb",2);
-        M.put("maret",3); M.put("mar",3);
-        M.put("april",4); M.put("apr",4);
-        M.put("mei",5);
-        M.put("juni",6); M.put("jun",6);
-        M.put("juli",7); M.put("jul",7);
-        M.put("agustus",8); M.put("agu",8);
-        M.put("september",9); M.put("sep",9);
-        M.put("oktober",10); M.put("okt",10);
-        M.put("november",11); M.put("nov",11);
-        M.put("desember",12); M.put("des",12);
-        // (opsional dukung english)
-        M.put("january",1); M.put("february",2); M.put("march",3); M.put("april",4); M.put("may",5);
-        M.put("june",6); M.put("july",7); M.put("august",8); M.put("september",9);
-        M.put("october",10); M.put("november",11); M.put("december",12);
-
-        Integer mm = M.get(word);
-        if (mm != null) return mm;
-    }
-    return null;
-}
-
-
-    private String normalizeName(String v) {
-        if (v == null) return null;
-        String trimmed = v.trim();
-        if (trimmed.isEmpty()) return null;
-        return trimmed;
-    }
 }

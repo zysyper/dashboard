@@ -23,11 +23,11 @@ public class RecordQueryService {
     }
 
     public Page<RecordResponse> search(String produk,
-                                       String negara,
-                                       String pelabuhan,
-                                       String periodeStart,
-                                       String periodeEnd,
-                                       Pageable pageable) {
+            String negara,
+            String pelabuhan,
+            String periodeStart,
+            String periodeEnd,
+            Pageable pageable) {
 
         // Parsing parameter periodeStart dan periodeEnd ke YearMonth
         YearMonth tmpStart = null;
@@ -60,13 +60,17 @@ public class RecordQueryService {
                 .filter(r -> pelabuhan == null || pelabuhan.isBlank() ||
                         (r.getPelabuhan() != null && r.getPelabuhan().toLowerCase().contains(pelabuhan.toLowerCase())))
                 .filter(r -> {
-                    if (ymStart == null && ymEnd == null) return true;
+                    if (ymStart == null && ymEnd == null)
+                        return true;
                     String p = r.getPeriode(); // contoh: "2025-11"
-                    if (p == null || p.isBlank()) return false;
+                    if (p == null || p.isBlank())
+                        return false;
                     try {
                         YearMonth ym = YearMonth.parse(p, ymFmt);
-                        if (ymStart != null && ym.isBefore(ymStart)) return false;
-                        if (ymEnd != null && ym.isAfter(ymEnd)) return false;
+                        if (ymStart != null && ym.isBefore(ymStart))
+                            return false;
+                        if (ymEnd != null && ym.isAfter(ymEnd))
+                            return false;
                         return true;
                     } catch (Exception e) {
                         return false;
